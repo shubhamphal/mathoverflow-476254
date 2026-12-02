@@ -1,0 +1,17 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "Mathoverflow476254.mathoverflow_476254",
+    "Mathoverflow476254.eventually_classesNoZero_div_le",
+    "Mathoverflow476254.classesWithLeftOrRightZero_tendsto_one",
+    "Mathoverflow476254.equivClassesWithZero_tendsto_one",
+    "Mathoverflow476254.labelled_semigroups_upper"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}

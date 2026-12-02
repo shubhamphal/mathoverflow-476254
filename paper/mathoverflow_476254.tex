@@ -1,0 +1,1074 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{array,booktabs}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\leandecl}[1]{\texttt{#1}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+
+\numberwithin{equation}{section}
+
+\title[Asymptotically Almost All Finite Semigroups Have a Zero]{Asymptotically Almost All Finite Semigroups Have a Zero}
+
+\author{Shubham Milind Phal}
+\author{Gemini (Google DeepMind)}
+
+\subjclass[2020]{Primary 20M10, 05A16; Secondary 20M12}
+\keywords{Finite semigroups, zero element, isomorphism classes, minimal ideal, Rees quotient,
+asymptotic enumeration, Lean~4 formalization}
+
+\begin{document}
+
+\begin{abstract}
+Answering Question~(1) of Dennis Sweeney (MathOverflow~476254), we prove unconditionally that the
+proportion of isomorphism classes of finite semigroups of order~$n$ containing a two-sided zero
+element tends to~$1$ as $n \to \infty$. More precisely, decomposing $\mathrm{classes}(n)$ (OEIS~A027851) as
+$\mathrm{classesWithZero}(n) + \mathrm{classesNoZero}(n)$, we show that the ratio
+$\mathrm{classesNoZero}(n) / \mathrm{classesWithZero}(n)$ is at most
+$
+\exp\bigl(-\tfrac{1}{2} n \log n\bigr) = n^{-n/2}$ for all sufficiently large~$n$. As immediate consequences, we obtain Sweeney's weaker
+Question~(2) for semigroups with a left or right zero (hence asymptotically $100\%$ of isomorphism
+classes of order-$n$ semigroups have contractible classifying space~$BS$) and the corresponding
+density-$1$ theorem for equivalence classes up to isomorphism and anti-isomorphism (OEIS~A001423).
+Our argument combines a minimal-ideal Rees-quotient and Green's local-identity action compression
+for zero-free semigroups with a completely self-contained, first-principles upper bound
+$L(N) \le N^{N/3} F_0(N)$ on the number $L(N)$ of labelled semigroups of order~$N$ (OEIS~A023814),
+where $F_0(N) = \max_{1 \le m < N} m^{(N - m)^2}$, avoiding any reliance on
+Kleitman, Rothschild, and Spencer (1976). All proofs have been formalized and mechanically verified
+in Lean~4 using only the standard axioms.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}\label{sec:intro}
+
+A central theme in the asymptotic enumeration of finite algebraic structures, initiated for finite
+semigroups by Forsythe~\cite{Forsythe1955} and pursued computationally up to order~$10$ by Satoh,
+Yama, and Tokizawa~\cite{SatohYamaTokizawa1994}, Distler, Jefferson, Kelsey, and
+Kotthoff~\cite{DistlerJeffersonKelseyKotthoff2012}, and Distler and Kelsey~\cite{DistlerKelsey2014},
+is the predominance of $3$-nilpotent semigroups. For an integer $n \ge 0$, write $[n] :=
+\{0, 1, \dots, n - 1\}$ (formalized as $\mathrm{Fin}\,n$). A semigroup of order~$n$ is a binary
+operation $\cdot : [n] \times [n] \to [n]$ satisfying $(a \cdot b) \cdot c = a \cdot (b \cdot c)$
+for all $a, b, c \in [n]$ (\leandecl{Assoc}). Two such operations $\cdot$ and $\star$ are
+\emph{isomorphic} (\leandecl{Iso}) if there exists a permutation $\sigma$ of $[n]$ with
+$\sigma(a \cdot b) = \sigma(a) \star \sigma(b)$ for all $a, b \in [n]$, and \emph{equivalent}
+(\leandecl{IsoOrAntiIso}) if $\cdot$ is isomorphic either to $\star$ or to the opposite operation
+$(a, b) \mapsto b \star a$.
+
+Write $L(n)$ for the number of labelled semigroups on~$[n]$ (OEIS~A023814, the cardinality of
+\leandecl{allSemigroups}), $\mathrm{classes}(n)$ for the number of isomorphism classes of order-$n$
+semigroups (OEIS~A027851, \leandecl{classes}), and $\mathrm{equivClasses}(n)$ for the number of
+equivalence classes up to isomorphism and anti-isomorphism (OEIS~A001423, \leandecl{equivClasses}).
+An operation on~$[n]$ has a \emph{two-sided zero} (\leandecl{HasZero}) if there exists $z \in [n]$
+with $a \cdot z = z$ and $z \cdot a = z$ for all $a \in [n]$, and has a \emph{left or right zero}
+(\leandecl{HasLeftOrRightZero}) if either $\exists z, \forall a, z \cdot a = z$ or
+$\exists z, \forall a, a \cdot z = z$. We write $\mathrm{classesWithZero}(n)$, $\mathrm{classesNoZero}(n)$, and
+$\mathrm{classesWithLeftOrRightZero}(n)$, along with $\mathrm{equivClassesWithZero}(n)$, for the
+respective class counts (\leandecl{classesWithZero},
+\leandecl{classesNoZero}, \leandecl{classesWithLeft\allowbreak{}OrRightZero}, and
+\leandecl{equivClassesWithZero}).
+
+It is longstanding folklore (see Baez~\cite{Baez2020}, Distler and
+Mitchell~\cite{DistlerMitchell2012}, Grillet~\cite{Grillet2014,Grillet2015}, and Dolinka,
+FitzGerald, and Mitchell~\cite{DolinkaFitzGeraldMitchell2025}) that asymptotically almost all
+isomorphism classes of order-$n$ semigroups are $3$-nilpotent ($|S^3| = 1$). Because the unique
+element of~$S^3$ in a $3$-nilpotent semigroup is a two-sided zero, Sweeney~\cite{Sweeney2024} asked
+whether one can prove the weaker statements that, as $n \to \infty$:
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+  \item asymptotically almost all isomorphism classes of finite semigroups of order~$n$ contain a
+    two-sided zero element;
+  \item asymptotically almost all isomorphism classes of finite semigroups of order~$n$ contain a
+    left zero or a right zero element;
+\end{enumerate}
+and noted that replacing isomorphism by equivalence up to anti-isomorphism gives equivalent
+assertions. In~\cite{Sweeney2025}, Sweeney further observed the topological significance of~(2):
+whenever a semigroup~$S$ admits a left zero or a right zero, its classifying space~$BS$ is
+contractible.
+
+Two distinct obstacles stand between classical labelled enumeration and Sweeney's questions. First,
+passing from labelled operations on~$[n]$ to isomorphism classes divides the main term by up
+to~$n!$, whereas rigid zero-free classes divide only by~$1$; thus any reduction from isomorphism
+classes to labelled counts must exhibit a super-factorial saving exceeding $n! =
+\exp\bigl((1 + o(1)) n \log n\bigr)$ (cf.\ Koubek and R\"odl~\cite{KoubekRodl1985} for labelled
+monoids and Gavrylkiv~\cite{Gavrylkiv2026} for rectangular ideal extensions). Second, while
+Kleitman, Rothschild, and Spencer~\cite{KleitmanRothschildSpencer1976} studied $L(N)$ for labelled
+semigroups, their argument in the regime of very large multiplicatively independent sets is
+regarded in the semigroup literature as incomplete; see J\"urgensen, Migliorini, and
+Sz\'ep~\cite[Ch.~10]{JurgensenMiglioriniSzep1991}, Dolinka, FitzGerald, and
+Mitchell~\cite{DolinkaFitzGeraldMitchell2025}, and Edwards, Mitchell, and
+Ragavan~\cite{EdwardsMitchellRagavan2025}.
+
+In this paper we overcome both obstacles and resolve Questions~(1) and~(2) of~\cite{Sweeney2024}
+unconditionally and completely from first principles.
+
+\begin{theorem}[{MathOverflow~476254, Question~(1); \leandecl{mathoverflow\_476254}}]%
+\label{thm:main}
+We have
+\[
+  \lim_{n \to \infty} \frac{\mathrm{classesWithZero}(n)}{\mathrm{classes}(n)} = 1.
+\]
+\end{theorem}
+
+Theorem~\ref{thm:main} is deduced from the following quantitative super-exponential bound on the
+ratio of zero-free to with-zero isomorphism classes.
+
+\begin{theorem}[{\leandecl{eventually\_classesNoZero\_div\_le}}]\label{thm:quant}
+For all sufficiently large $n \in \N$,
+\[
+  \frac{\mathrm{classesNoZero}(n)}{\mathrm{classesWithZero}(n)}
+  \le \exp\!\Bigl(-\frac{1}{2}\, n \log n\Bigr) = n^{-n/2}.
+\]
+\end{theorem}
+
+\begin{corollary}[{MathOverflow~476254, Q2;
+\leandecl{classesWithLeftOrRightZero\_tendsto\_one}}]\label{cor:lr}
+We have
+\[
+  \lim_{n \to \infty} \frac{\mathrm{classesWithLeftOrRightZero}(n)}{\mathrm{classes}(n)} = 1.
+\]
+In particular, by~\cite{Sweeney2025}, the proportion of isomorphism classes of semigroups of
+order~$n$ with contractible classifying space~$BS$ tends to~$1$ as $n \to \infty$.
+\end{corollary}
+
+\begin{corollary}[{\leandecl{equivClassesWithZero\_tendsto\_one}}]\label{cor:equiv}
+We have
+\[
+  \lim_{n \to \infty} \frac{\mathrm{equivClassesWithZero}(n)}{\mathrm{equivClasses}(n)} = 1.
+\]
+\end{corollary}
+
+The labelled enumeration engine driving Theorem~\ref{thm:quant} is a self-contained upper bound on
+$L(N)$ in terms of the $3$-nilpotent main factor
+\begin{equation}\label{eq:F0}
+  F_0(N) := \max_{1 \le m < N} m^{(N - m)^2}
+\end{equation}
+(\leandecl{F0}, with the empty supremum $F_0(0) = F_0(1) = 0$ in~$\N$).
+
+\begin{theorem}[{\leandecl{labelled\_semigroups\_upper}}]\label{thm:labelled}
+For all sufficiently large $N \in \N$, the number $L(N) = |\mathrm{allSemigroups}(N)|$ of
+associative binary operations on~$[N]$ satisfies
+\[
+  L(N) \le N^{N/3}\, F_0(N).
+\]
+\end{theorem}
+
+\subsection*{Proof overview}
+Every finite semigroup~$S$ of order $n \ge 2$ without a zero possesses a minimal nonempty
+two-sided ideal~$M$ of cardinality $r \in \{2, \dots, n\}$. After relabelling within the
+isomorphism class so that $M = \{n - r, \dots, n - 1\}$, we form the labelled Rees quotient
+$S / M$ on $[n - r + 1]$ of order $n - r + 1 \le n - 1$. Using the classical Suschkewitsch--Rees--Green
+structure of finite simple semigroups~\cite{Suschkewitsch1928,Rees1940,Green1951,CliffordPreston1961},
+$M$ decomposes into $a \ge 1$ minimal right ideals with left-identity idempotents $e_1, \dots, e_a$
+and $b \ge 1$ minimal left ideals with right-identity idempotents $f_1, \dots, f_b$. Since
+$(i, j) \mapsto e_i f_j$ injects into~$M$, we have $ab \le r$ and therefore $a + b \le r + 1$.
+Associativity and Suschkewitsch uniqueness then reconstruct the entire table of~$S$ (including
+products in $(S \setminus M)^2$ landing in~$M$) from~$S / M$, the simple multiplication on~$M$
+(at most $r^{r(\lfloor \log_2 r \rfloor + 8)}$ choices), and only $(a + b)(n - r) \le
+(r + 1)(n - r)$ boundary values in~$M$ (Theorem~\ref{thm:nozero-le}). Meanwhile, shifting the order
+of $F_0$ down by $s = r - 1 \ge 1$ produces a multiplicative drop of roughly
+$n^{-2 s n}$ (Lemma~\ref{lem:shift}). Already for $r = 2$ ($s = 1$), this $n^{-(2 - o(1)) n}$ cliff
+simultaneously overwhelms the orbit factor $n! \le n^n$, the $2^{3(n - 2)}$ boundary factor, and
+the $N^{N/3}$ slack of Theorem~\ref{thm:labelled}, leaving more than $n^{-3n/5}$ to spare.
+
+To prove Theorem~\ref{thm:labelled} with zero unproved input, we fix $\varepsilon := 10^{-30}$
+($D_\varepsilon := 10^{30}$) and partition $\mathrm{allSemigroups}(N)$ according to the maximum
+cardinality $\alpha(S)$ of a multiplicatively independent set $A \subseteq [N]$ ($A^2 \cap A =
+\emptyset$).
+\begin{itemize}[leftmargin=2em]
+  \item In the \emph{large-$m$ regime} $\alpha(S) < (1 - \varepsilon) N$
+    (Section~\ref{sec:largem}), we iteratively excise independent blocks $Z \subseteq R$ of size
+    $K = \lfloor N / (\log N)^2 \rfloor$ from dense left-multiplication hit sets
+    $E_L(g, R) = \{z \in R : \exists y \in R \setminus \{z\},\, gy = z\}$, reconstructing all of~$S$
+    without circularity from $R_{\mathrm{end}}^2$ and $O((\log N)^2)$ recorded rows and columns.
+    Away from the peak $m \approx N / (2 \log N)$, strict concavity of $\varphi(N, m) =
+    (N - m)^2 \log m$ wins immediately; at the peak, $\alpha(S) < (1 - \varepsilon) N$ forces a
+    linearly large family of self-loops, non-loop products, or idempotents inside~$R_{\mathrm{end}}$,
+    yielding an $\exp(-\Omega(N^2))$ drop below~$F_0(N)$.
+  \item In the \emph{small-$m$ regime} $\alpha(S) \ge (1 - \varepsilon) N$
+    (Section~\ref{sec:smallm}), we select a canonical maximum independent set~$A$ invariant under
+    $S \mapsto S^{\mathrm{op}}$ and decompose $A^{\mathrm{c}} = B_0 \sqcup B_1$ with $B_0 = A^2$
+    ($m_1 = |B_0|$, $q = |B_1|$). A greedy left/right equivalence-class separator of size
+    $\le d < m_1$ compresses $A \times B_0$, $B_0 \times A$, and~$B_0^2$ while shrinking interior
+    $A^2$-palettes to $m_1 - d$, and maximality of~$A$ yields a $14$-term swap inequality
+    bounding~$q$ (Lemma~\ref{lem:swap14}). With threshold $M_{\mathrm{th}} := 2^{90}$
+    ($\log M_{\mathrm{th}} \ge 60$ and $800 M_{\mathrm{th}} \le D_\varepsilon$), transposition
+    symmetry reduces the peak case to six left structural branches whose individual palette savings
+    strictly beat the $(1.18 + o(1)) q N$ excess coming from products involving~$B_1$.
+\end{itemize}
+
+Section~\ref{sec:prelim} records the combinatorial palette/digraph tools and the concavity and
+shift estimates for~$F_0(N)$. Sections~\ref{sec:largem} and~\ref{sec:smallm} prove
+Theorem~\ref{thm:labelled}. Section~\ref{sec:rees} develops minimal-ideal action compression and
+simple semigroup counting, Section~\ref{sec:assembly} proves Theorems~\ref{thm:main}
+and~\ref{thm:quant} and Corollaries~\ref{cor:lr} and~\ref{cor:equiv}, and
+Section~\ref{sec:lean} documents the two-module Lean~4 formalization.
+
+\section{Combinatorial Tools and Asymptotics of \texorpdfstring{$F_0(N)$}{F0(N)}}%
+\label{sec:prelim}
+
+\subsection{Key-fiber, palette, and digraph independent-set lemmas}
+Throughout, we bound the cardinality of a finite family $\mathcal{S}$ of binary operations by two
+elementary principles (\leandecl{card\_le\_mul\_of\_key} and \leandecl{card\_le\_prod\_of\_palette}):
+if $\kappa : \mathcal{S} \to \mathcal{K}$ has $|\kappa(\mathcal{S})| \le K$ and every fiber has
+size at most~$M$, then $|\mathcal{S}| \le K M$; and if $g : \mathcal{S} \to \prod_{i \in I} \Gamma$
+is injective on~$\mathcal{S}$ with $g(x)_i \in P_i$ and $|P_i| \le B_i$ for all $i \in I$, then
+$|\mathcal{S}| \le \prod_{i \in I} B_i$. In particular, restricting operations to a subset of pairs
+gives the usual product and split-palette bounds (\leandecl{card\_image\_restrict\_prod\_le},
+\leandecl{card\_le\_pow\_mul\_of\_restrict}, \leandecl{card\_image\_subset\_le}, and
+\leandecl{card\_image\_split\_palette\_le}). The next two lemmas convert fixed-point upper and
+lower bounds of a single map into palette savings.
+
+\begin{lemma}[{\leandecl{card\_fiber\_le\_of\_fix} and
+\leandecl{card\_fiber\_le\_of\_card\_image}}]\label{lem:fiber}
+Let $T$ be a finite set, $f : T \to T$, and $c \in T$.
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+  \item If $f(x) = x$ holds for at least~$t$ elements $x \in T$, then
+    $|\{x \in T : f(x) = c\}| \le |T| - t + 1$.
+  \item Every fiber $f^{-1}(c) = \{x \in T : f(x) = c\}$ satisfies
+    $|f^{-1}(c)| \le |T| - |f(T)| + 1$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Write $\mathrm{Fix}(f) = \{x \in T : f(x) = x\}$. Every $x \in f^{-1}(c) \cap \mathrm{Fix}(f)$
+satisfies $x = f(x) = c$, so $\mathrm{Fix}(f) \setminus \{c\}$ is disjoint from $f^{-1}(c)$ inside
+$T$, giving $|f^{-1}(c)| \le |T| - (|\mathrm{Fix}(f)| - 1) \le |T| - t + 1$
+(\leandecl{card\_fiber\_le\_of\_fix}). Similarly, choosing a right inverse on $f(T) \setminus \{c\}$
+produces $|f(T)| - 1$ elements of $T \setminus f^{-1}(c)$, so $|f^{-1}(c)| \le |T| - |f(T)| + 1$
+(\leandecl{card\_fiber\_le\_of\_card\_image}).
+\end{proof}
+
+To avoid circular dependencies when reconstructing products from associativity equations, we extract
+independent sets in loopless bounded-outdegree witness digraphs.
+
+\begin{lemma}[{\leandecl{exists\_indep\_one}, \leandecl{exists\_\allowbreak{}indep\_one\_ceil},
+\leandecl{exists\_indep\_two}, \leandecl{exists\_indep\_\allowbreak{}two\_ceil}}]\label{lem:indep}
+Let $S$ be a finite set.
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+  \item If $f : S \to V$ satisfies $f(v) \ne v$ for all $v \in S$, then for every $k \in \N$ with
+    $3k \le |S|$ (and also for $k = \lceil |S| / 3 \rceil = (|S| + 2) / 3$) there exists $Z
+    \subseteq S$ with $|Z| = k$ and $f(z) \notin Z$ for all $z \in Z$.
+  \item If $f_1, f_2 : S \to V$ satisfy $f_1(v) \ne v$ and $f_2(v) \ne v$ for all $v \in S$, then
+    for every $k \in \N$ with $5k \le |S|$ (and also for $k = \lceil |S| / 5 \rceil =
+    (|S| + 4) / 5$) there exists $Z \subseteq S$ with $|Z| = k$ and $f_1(z), f_2(z) \notin Z$ for
+    all $z \in Z$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+We prove~(b) whenever $k = 0$ or $5(k - 1) + 1 \le |S|$ by induction on~$k$
+(\leandecl{exists\_indep\_two\_aux}); the proof of~(a) for $3(k - 1) + 1 \le |S|$
+(\leandecl{exists\_indep\_one\_aux}) is identical with~$5$ replaced by~$3$. The case $k = 0$ is
+trivial, and for $k = 1$ any singleton $\{v\} \subseteq S$ works since $f_1(v), f_2(v) \ne v$. For
+$k \ge 1$ assuming the statement at~$k$, let $5k + 1 \le |S|$. Each $u \in S$ sends at most two
+directed edges $(u, f_1(u)), (u, f_2(u))$ into~$S$, so the sum of in-degrees $\mathrm{deg}^-(v) =
+|\{u \in S : f_1(u) = v \text{ or } f_2(u) = v\}|$ over $v \in S$ is at most $2|S|$. Hence some
+$v \in S$ has $\mathrm{deg}^-(v) \le 2$. Removing~$v$, $f_1(v)$, $f_2(v)$, and all in-neighbors
+of~$v$ deletes at most $1 + 2 + 2 = 5$ elements of~$S$, leaving $S' \subseteq S$ of size
+$\ge 5(k - 1) + 1$; adjoining~$v$ to a size-$k$ independent subset $Z' \subseteq S'$ produces~$Z$
+of size $k + 1$.
+\end{proof}
+
+\subsection{Concavity and shift bounds for \texorpdfstring{$F_0(N)$}{F0(N)}}
+For $N, m \in \N$, define $\varphi(N, m) := (N - m)^2 \log m$ (\leandecl{phi}), where $(N - m)$
+denotes truncated subtraction in~$\N$, and write $L_N := \log N$. Whenever $1 \le m < N$, we have
+$m^{(N - m)^2} \le F_0(N)$ and hence $\varphi(N, m) \le \log F_0(N)$ (\leandecl{pow\_le\_F0},
+\leandecl{phi\_le\_log\_F0}); for $N \ge 2$, $F_0(N) \ge 1$ (\leandecl{F0\_pos}).
+
+\begin{lemma}[{\leandecl{eventually\_log\_F0\_ge} and
+\leandecl{eventually\_phi\_gaps}}]\label{lem:F0-gaps}
+For all sufficiently large $N \in \N$, setting $L_N = \log N$:
+\begin{equation}\label{eq:F0-lb}
+  \log F_0(N) \ge N^2\!\left(L_N - \log(2 L_N) - 1 - \frac{4 \log(2 L_N)}{L_N}\right),
+\end{equation}
+and moreover $\varphi(N, m) - \log F_0(N)$ satisfies the four off-peak upper bounds:
+\begin{enumerate}[label=(\roman*),leftmargin=2.2em]
+  \item $-\frac{1}{300} N^2$ whenever $1 \le m < \frac{9}{20} N / L_N$;
+  \item $-\frac{1}{5} N^2 \log\!\bigl(\frac{N}{m L_N}\bigr)$ whenever $1 \le m \le N / (10 L_N)$;
+  \item $-\frac{1}{300} N^2$ whenever $\frac{11}{20} N / L_N < m < N$;
+  \item $-\frac{1}{2} m N L_N$ whenever $5 N / L_N \le m \le N / 3$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Evaluating $\varphi(N, m)$ at $m_0 := \lfloor N / (2 L_N) \rfloor \in [1, N)$ gives
+$(N - m_0)^2 \ge N^2 (1 - 1 / L_N)$ and $\log m_0 \ge L_N - \log(2 L_N) - 2 L_N / N$; expanding
+and absorbing lower-order terms into $4 \log(2 L_N) / L_N$ proves~\eqref{eq:F0-lb}. Next, writing
+$m = c N / L_N$ with $0 < c < L_N$, one computes (\leandecl{phi\_le\_of\_ratio})
+\begin{align*}
+  \frac{\varphi(N, m)}{N^2}
+  &= \Bigl(1 - \frac{c}{L_N}\Bigr)^2 \bigl(L_N - \log(2 L_N) + \log(2c)\bigr) \\
+  &\le L_N - \log(2 L_N) + \log(2c) - 2c + \frac{2c \log(2 L_N) + c^2 L_N}{L_N^2},
+\end{align*}
+with a companion exact rearrangement in \leandecl{phi\_gap\_hi} for larger~$c$. Comparing with
+\eqref{eq:F0-lb} produces $\log(2c) + 1 - 2c$ plus negligible error terms. The strictly concave
+function $c \mapsto \log(2c) + 1 - 2c$ attains its unique maximum~$0$ at $c = 1/2$, while at
+$c = 9/20$ and $c = 11/20$ rational bounds on $\log(9/10)$ and $\log(11/10)$
+(\leandecl{log\_nine\_tenths\_bound}, \leandecl{log\_eleven\_tenths\_bound}) put it strictly below
+$-1/250$, yielding~(i) and (for $c \le 5$)~(iii). For $c \le 1/10$ in~(ii), $\log(2c) + 1 - 2c =
+-\log(1/c) + \log 2 + 1 - 2c \le -\frac{1}{4}\log(1/c)$ since $\log 10 > 2.3$
+(\leandecl{log\_ten\_gt}). Finally, for $5 \le c \le L_N / 3$ in~(iv), we have
+$\log(2c) + 1 - 2c + c^2 / L_N \le -\frac{1}{2} c$ (using $\log(2c) \le \frac{1}{2} c - 1$ for
+$c \ge 5$, \leandecl{log\_le\_half\_sub\_two}), giving $-\frac{1}{2} c N^2 =
+-\frac{1}{2} m N L_N$, and extending~(iii) across all $m \in [5 N / L_N, N)$
+(\leandecl{phi\_gap\_hi}).
+\end{proof}
+
+\begin{lemma}[{\leandecl{eventually\_log\_F0\_shift}}]\label{lem:shift}
+For all sufficiently large $n \in \N$, setting $L = \log n$, every integer $s$ with
+$1 \le s \le n / 2$ satisfies
+\[
+  \log F_0(n - s) - \log F_0(n)
+  \le -s\!\left(2n - s - \frac{2n}{L}\right)\!\bigl(L - \log(5 L)\bigr).
+\]
+\end{lemma}
+
+\begin{proof}
+Set $N' := n - s \in [n / 2, n - 1]$ and choose $1 \le m^* < N'$ achieving
+$F_0(N') = (m^*)^{(N' - m^*)^2}$. By parts~(i) and~(iii) of Lemma~\ref{lem:F0-gaps} applied at
+$N'$, we have $\frac{9}{20} N' / \log N' \le m^* \le \frac{11}{20} N' / \log N'$, whence
+$n / (5 L) \le m^* \le n / L$ for large~$n$. Since $1 \le m^* < N' < n$, comparing with
+$\log F_0(n) \ge \varphi(n, m^*)$ yields
+\[
+  \log F_0(n - s) - \log F_0(n)
+  \le \bigl((n - s - m^*)^2 - (n - m^*)^2\bigr) \log m^*
+  = -s(2n - s - 2 m^*) \log m^*.
+\]
+Substituting $2 m^* \le 2n / L$ and $\log m^* \ge L - \log(5 L)$ finishes the proof.
+\end{proof}
+
+\section{Labelled Semigroups: The Large-\texorpdfstring{$m$}{m} Regime}\label{sec:largem}
+
+For an operation $\cdot$ on~$[N]$, a subset $A \subseteq [N]$ is \emph{multiplicatively independent}
+(\leandecl{IsMulIndep}) if $x \cdot y \notin A$ for all $x, y \in A$. Write $\alpha(\cdot) :=
+\max\{|A| : A \subseteq [N] \text{ independent}\}$ (\leandecl{maxIndepCard}), which is always
+attained (\leandecl{exists\_maxIndep}). Fix $D_\varepsilon := 10^{30}$ and $\varepsilon :=
+D_\varepsilon^{-1}$ (\leandecl{epsR}). In this section we bound the large-$m$ family of associative
+operations satisfying $D_\varepsilon \alpha(\cdot) < (D_\varepsilon - 1) N$.
+
+\subsection{Iterated left-multiplication digraph compression}
+Given an operation~$\cdot$ on~$[N]$, an element $g \in [N]$, and a subset $R \subseteq [N]$, define
+the left and right non-loop hit sets (\leandecl{leftHit}, \leandecl{rightHit})
+\[
+  E_L(g, R) := \{z \in R : \exists y \in R \setminus \{z\},\, g \cdot y = z\}, \qquad
+  E_R(g, R) := \{z \in R : \exists x \in R \setminus \{z\},\, x \cdot g = z\}.
+\]
+Directly from the definition, every pair $(x, y) \in R^2$ satisfies
+$x \cdot y \in R^{\mathrm{c}} \cup E_L(x, R) \cup \{y\}$
+(\leandecl{mem\_compl\_or\_\allowbreak{}leftHit\_or\_self}).
+
+Fix a block size $K \ge 1$. A \emph{compression step} (\leandecl{CompStep}) is a quadruple
+$(g, Z, \mathrm{row}, \mathrm{col})$ with $g \in [N]$, $Z \subseteq [N]$, and
+$\mathrm{row}, \mathrm{col} : [N] \to [N]$. A list of steps is valid from~$R$ to~$R_{\mathrm{end}}$
+(\leandecl{ValidSteps}) if: for the empty list, $R_{\mathrm{end}} = R$ and $|E_L(g, R)| < 3K$ for
+all $g \in [N]$; and for $(g, Z, \mathrm{row}, \mathrm{col})$ followed by $\mathrm{rest}$, we have
+$Z \subseteq R$, $|Z| = K$, $\mathrm{row}(a) = g \cdot a$, $\mathrm{col}(a) = a \cdot g$,
+$\forall z \in Z,\, \exists y \in R \setminus Z,\, g \cdot y = z$, and $\mathrm{rest}$ is valid
+from $R \setminus Z$ to~$R_{\mathrm{end}}$.
+
+\begin{lemma}[{\leandecl{exists\_validSteps} and
+\leandecl{op\_eq\_of\_validSteps\_univ}}]\label{lem:compsteps}
+Let $K \ge 1$.
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+  \item Every operation $\cdot$ on~$[N]$ admits a valid step sequence $\sigma$ from $[N]$ to a
+    subset $R_{\mathrm{end}} \subseteq [N]$ with $|\sigma|\, K + |R_{\mathrm{end}}| = N$.
+  \item If two associative operations $\cdot, \star$ on~$[N]$ share the same valid sequence~$\sigma$
+    from $[N]$ to~$R_{\mathrm{end}}$ and satisfy $x \cdot y = x \star y$ for all
+    $x, y \in R_{\mathrm{end}}$, then $\cdot = \star$ on all of $[N] \times [N]$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) While some $g \in [N]$ satisfies $|E_L(g, R)| \ge 3K$, pick for each $z \in E_L(g, R)$ a witness
+$f(z) \in R \setminus \{z\}$ with $g \cdot f(z) = z$. Lemma~\ref{lem:indep}(a) supplies $Z \subseteq
+E_L(g, R)$ of size~$K$ with $f(z) \in R \setminus Z$ for all $z \in Z$; record $(g, Z, g \cdot -,
+- \cdot g)$ and recurse on $R \setminus Z$ of size $|R| - K$.
+
+(b) By reverse induction along~$\sigma$ (\leandecl{eq\_of\_validSteps}), suppose $\cdot$ and $\star$
+agree on $(R \setminus Z) \times R_{\mathrm{end}}$ at a step $(g, Z, \mathrm{row}, \mathrm{col})$.
+For $z \in Z$ and $y \in R_{\mathrm{end}}$, choose $w \in R \setminus Z$ with
+$g \cdot w = \mathrm{row}(w) = z$; then $g \star w = z$ as well, and
+\[
+  z \cdot y = (g \cdot w) \cdot y = g \cdot (w \cdot y) = \mathrm{row}(w \cdot y)
+  = \mathrm{row}(w \star y) = g \star (w \star y) = (g \star w) \star y = z \star y,
+\]
+since $w \in R \setminus Z$ and $y \in R_{\mathrm{end}}$. This extends agreement first to all of
+$[N] \times R_{\mathrm{end}}$. A second reverse induction then extends agreement from
+$[N] \times (R \setminus Z)$ to $[N] \times R$: for any $a \in [N]$ and $z = g \cdot w = g \star w$
+with $w \in R \setminus Z$, we have $a \cdot z = a \cdot (g \cdot w) = (a \cdot g) \cdot w =
+\mathrm{col}(a) \cdot w = \mathrm{col}(a) \star w = a \star z$.
+\end{proof}
+
+A single compression step has at most $N \cdot 2^N \cdot N^{2N}$ choices, so sequences of length~$t$
+have at most $2^{t N} N^{t(2N + 1)}$ choices (\leandecl{card\_compSteps\_len\_le}), and specifying
+all $N$ subsets $E_L(x, R)$ of size $\le 3K$ costs at most $\bigl((3K + 1) (N + 1)^{3K}\bigr)^N$
+(\leandecl{card\_small\_subsets\_le}, \leandecl{card\_leftHit\_family\_le}). On each resulting
+$(\sigma, R, E)$-fiber~$\mathcal{F}$, setting $r = |R|$ and $w = |R^{\mathrm{c}}| = N - r$,
+Lemma~\ref{lem:compsteps}(b) gives the baseline bound
+\begin{equation}\label{eq:basic-fiber}
+  |\mathcal{F}| \le (w + 3K + 1)^{r^2}
+\end{equation}
+(\leandecl{card\_fiber\_basic\_le}).
+
+\subsection{Peak-regime structural drop and large-\texorpdfstring{$m$}{m} bound}
+
+\begin{theorem}[{\leandecl{eventually\_card\_largeM\_le\_F0}}]\label{thm:largem}
+For all sufficiently large $N \in \N$, the number of semigroups on~$[N]$ satisfying
+$D_\varepsilon \alpha(\cdot) < (D_\varepsilon - 1) N$ is at most~$F_0(N)$.
+\end{theorem}
+
+\begin{proof}
+Set $L_N = \log N$ and $K := \lfloor N / L_N^2 \rfloor \ge 1$. For each $(\sigma, R, E)$-fiber
+$\mathcal{F}$, we have $t = |\sigma| \le N / K \le 2 L_N^2$ and hence the total $(\sigma, R, E)$
+conditioning entropy is $O(N^2 \log L_N / L_N) = o(N^2)$. Put $B := w + 3K + 1$. Whenever
+$B < \frac{9}{20} N / L_N$ or $B > \frac{11}{20} N / L_N$ (including $w > N / (10 D_\varepsilon)$
+when $N$ is large enough that $N / L_N \ll N / D_\varepsilon$, or even directly $B >
+\frac{11}{20} N / L_N$), combining~\eqref{eq:basic-fiber} with Lemma~\ref{lem:F0-gaps}(i),(iii)
+(and the trivial bound $N^{r^2} \ll F_0(N)$ once $w \ge \frac{11}{20} N / L_N$) yields a saving of
+$-\frac{1}{300} N^2 + o(N^2)$ in the logarithm.
+
+Assume now that $B \in [\frac{9}{20} N / L_N, \frac{11}{20} N / L_N]$ (so in particular
+$10 D_\varepsilon w \le N$ and $r = N - o(N)$). For each operation in~$\mathcal{F}$, remove from~$R$
+the high self-loop sets
+\[
+  H_L := \bigl\{y \in R : |\{z \in R : y \cdot z = z\}| > N / 10\bigr\}, \qquad
+  H_R := \bigl\{x \in R : |\{z \in R : z \cdot x = z\}| > N / 10\bigr\}
+\]
+to form $R_1 := R \setminus (H_L \cup H_R)$, and cover the non-independent vertices of~$R_1$ by
+\begin{align*}
+  P &:= \{v \in R_1 : \exists x, y \in R_1 \setminus \{v\},\, x \cdot y = v\}, &
+  L &:= \{v \in R_1 : \exists y \in R_1 \setminus \{v\},\, v \cdot y = v\}, \\
+  M &:= \{v \in R_1 : \exists x \in R_1 \setminus \{v\},\, x \cdot v = v\}, &
+  E_0 &:= \{v \in R_1 : v \cdot v = v\}.
+\end{align*}
+Since $R_1 \setminus (P \cup L \cup M \cup E_0)$ is multiplicatively independent while
+$\alpha(\cdot) < (1 - D_\varepsilon^{-1}) N$ and $w \le N / (10 D_\varepsilon)$, at least one of the
+following holds: $|H_L| \ge h_0 := \lfloor N / (10 D_\varepsilon) \rfloor$, $|H_R| \ge h_0$, or one
+of $|P|, |L|, |M|, |E_0|$ is at least $c_0 := \lfloor N / (6 D_\varepsilon) \rfloor$. Let
+$W := R^{\mathrm{c}}$ ($|W| = w$). We partition~$\mathcal{F}$ into the corresponding subfamilies and
+save $\Omega(N^2)$ in each (\leandecl{card\_fiber\_largeM\_middle\_le},
+\leandecl{card\_fiber\_largeM\_c4a\_le}, \leandecl{card\_fiber\_largeM\_c4b\_le}):
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+  \item \emph{Dense left or right self-loops} ($|H_L| \ge h_0$ or $|H_R| \ge h_0$): record a
+    subset $Y \subseteq R$ of size~$h_0$ and the forced self-loop entries in $Y \times R$ (or
+    $R \times Y$), costing $2^{O(N)}$, which fixes $> h_0 \cdot (N / 10)$ cells of~$R^2$ and saves
+    $\Omega(h_0 N \log B) = \Omega(N^2 \log N)$ (\leandecl{largeM\_term\_hl\_c1\_le}).
+  \item \emph{Distinct-factor products} ($|P| \ge c_0$): Lemma~\ref{lem:indep}(b) extracts
+    $Z \subseteq P$ of size $k_P = \lfloor c_0 / 5 \rfloor$ with witnesses $x_z, y_z \in R \setminus
+    Z$ satisfying $x_z \cdot y_z = z$. After specifying $(R \setminus Z) \times R$, every
+    $(z, u) \in Z \times R$ is forced by $z \cdot u = x_z \cdot (y_z \cdot u)$ whenever
+    $y_z \cdot u \in R$, and otherwise determined from $W \times R$ (only $w r = O(N^2 / L_N)$
+    entries of cost $N^{w r}$), eliminating $k_P r = \Omega(N^2)$ factors of~$B$
+    (\leandecl{largeM\_term\_hl\_c1\_le}).
+  \item \emph{Right-stabilized vertices} ($|L| \ge c_0$): Lemma~\ref{lem:indep}(a) extracts
+    $Z \subseteq L$ of size $k_L = \lfloor c_0 / 3 \rfloor$ with witnesses $y_z \in R_1 \setminus Z$
+    satisfying $z \cdot y_z = z$. Since $y_z \notin H_L$, the image $\{y_z \cdot u : u \in R\} \cap
+    R$ has size at most $\lfloor N / 10 \rfloor + 3K$, so recording $Z \times (W \cup
+    (\{y_z \cdot u\} \cap R))$ determines all of $Z \times R$ via $z \cdot u = z \cdot (y_z \cdot
+    u)$ and saves $\ge \frac{8}{10} k_L N \log B$ (\leandecl{largeM\_term\_c2\_c3\_le}).
+  \item \emph{Left-stabilized vertices} ($|M| \ge c_0$): if some $g \in R$ has $|E_R(g, R)| >
+    N / 10$, then Lemma~\ref{lem:indep}(a) gives an independent subset $Z \subseteq E_R(g, R)$ of
+    size $\lfloor N / 30 \rfloor$ with $x_z \cdot g = z$ ($x_z \in R \setminus Z$), recovering
+    $Z \times R$ from $g \times R$ and $(R \setminus Z) \times R$. Otherwise $|E_R(x, R)| \le
+    N / 10$ for all $x \in R$, and the exact dual of~(3) saves $\ge \frac{7}{10} k_L N \log B$
+    (\leandecl{largeM\_term\_c2\_c3\_le}).
+  \item \emph{Idempotents} ($|E_0| \ge c_0$, \leandecl{largeM\_term\_c4\_le}): set $k_E := \lfloor
+    c_0 / 2 \rfloor$. If at least $k_E$ idempotents $e \in E_0$ fix at most $t_W := \lfloor 9 w / 10
+    \rfloor$ elements of~$W$, then for each such~$e$ and each $y \in R$, every value $z = e \cdot y$
+    satisfies $e \cdot z = z$, shrinking its $W$-palette to $t_W$ and replacing~$B$ by
+    $t_W + 3K + 1 \approx \frac{9}{10} B$ on $k_E r$ cells (\leandecl{card\_fiber\_largeM\_c4a\_le}),
+    which saves $\Omega(k_E r) = \Omega(N^2)$. Otherwise, some $e^* \in E_0 \subseteq R \setminus
+    H_L$ fixes $> t_W$ elements of~$W$ (\leandecl{card\_fiber\_largeM\_c4b\_le}). Record~$e^*$, its
+    row $e^* \cdot -$, the set $\mathrm{Fix}_0 := \{x \in R : e^* \cdot x = x\}$ (of size
+    $\le \lfloor N / 10 \rfloor$), and the tables on $W \times R$ and $\mathrm{Fix}_0 \times R$.
+    Since $e^* \cdot (e^* \cdot x) = e^* \cdot x$, every $x \in R \setminus (\mathrm{Fix}_0 \cup
+    E_L(e^*, R))$ satisfies $e^* \cdot x \in W$, so for every $y \in R$ the value
+    $e^* \cdot (x \cdot y) = (e^* \cdot x) \cdot y$ is known. By Lemma~\ref{lem:fiber}(a), the
+    allowed values of $x \cdot y$ in~$W$ have size at most $w - t_W + 1$, cutting the palette to
+    $w - t_W + 3K + 2 \approx \frac{1}{10} B$ across $\ge (r - N / 10 - 3K) r$ cells and saving
+    $\Omega(N^2)$.
+\end{enumerate}
+Summing all subfamilies over the $\le 2 L_N^2 + 1$ step lengths gives total count $\le F_0(N)$.
+\end{proof}
+
+\section{Labelled Semigroups: The Small-\texorpdfstring{$m$}{m} Regime}\label{sec:smallm}
+
+We now bound the complementary family of semigroups on~$[N]$ with $D_\varepsilon \alpha(\cdot) \ge
+(D_\varepsilon - 1) N$. Fix the compression threshold $M_{\mathrm{th}} := 2^{90}$ (\leandecl{Mth}),
+which satisfies $\log M_{\mathrm{th}} \ge 60$ and $800 M_{\mathrm{th}} \le D_\varepsilon = 10^{30}$
+(\leandecl{Mth\_pos}, \leandecl{sixty\_le\_log\_Mth}). For an operation
+$\cdot$, let $\cdot^{\mathrm{op}}$ be the transposed operation $(x, y) \mapsto y \cdot x$
+(\leandecl{flipOp}); independence is invariant under $\cdot \mapsto \cdot^{\mathrm{op}}$
+(\leandecl{isMulIndep\_flipOp}), so fixing a linear order on subsets of~$[N]$ selects a canonical
+maximum independent set $A = A(\cdot)$ satisfying $A(\cdot^{\mathrm{op}}) = A(\cdot)$
+(\leandecl{maxIndepSet}, \leandecl{maxIndepSet\_spec}, \leandecl{maxIndepSet\_flipOp}).
+
+\subsection{Decomposition of \texorpdfstring{$A^{\mathrm{c}}$}{Ac} and the \texorpdfstring{$14$}{14}-term swap
+inequality}
+Given an independent set $A \subseteq [N]$ with $|A| = \alpha(\cdot)$, put $B_0 := A \cdot A
+\subseteq A^{\mathrm{c}}$ (\leandecl{coreB0}) and $B_1 := A^{\mathrm{c}} \setminus B_0$
+(\leandecl{remB1}), with sizes $m_1 := |B_0|$, $q := |B_1|$, and $a := |A| = N - m_1 - q$
+(\leandecl{card\_partition\_smallM}). Define the $14$ diagnostic subsets
+(\leandecl{setR1}--\leandecl{setEl}):
+\begin{align*}
+  R_1 &:= \{v \in B_1 : \exists u \in B_1, x \in A,\, u x = v\}, &
+  C_1 &:= \{v \in B_1 : \exists x \in A, u \in B_1,\, x u = v\}, \\
+  W_L &:= \{y \in A : \exists u \in B_1, x \in A \setminus \{y\},\, u x = y\}, &
+  W_R &:= \{y \in A : \exists x \in A \setminus \{y\}, u \in B_1,\, x u = y\},
+\end{align*}
+put $B_1^c := B_1 \setminus (R_1 \cup C_1)$ and define
+\begin{align*}
+  R_2' &:= \{v \in B_1^c : \exists u_1, u_2 \in B_1^c \setminus \{v\},\, u_1 u_2 = v\}, &
+  W_2 &:= \{y \in A \setminus W_L : \exists u_1, u_2 \in B_1^c,\, u_1 u_2 = y\}, \\
+  \mathrm{Id}_L &:= \{u \in B_1^c : |\{x \in A : u x = x\}| \ge \lfloor a / 3 \rfloor\}, &
+  \mathrm{Id}_R &:= \{u \in B_1^c : |\{x \in A : x u = x\}| \ge \lfloor a / 3 \rfloor\},
+\end{align*}
+together with $\mathrm{Low}_L := \{u \in B_1^c \setminus \mathrm{Id}_L : |\{x \in A : u x \in R_1
+\cup W_L\}| \ge \lfloor a / 3 \rfloor\}$, its right dual $\mathrm{Low}_R$, the residual set
+$B_1^d := B_1^c \setminus (\mathrm{Id}_L \cup \mathrm{Id}_R \cup \mathrm{Low}_L \cup
+\mathrm{Low}_R)$, and finally
+\begin{align*}
+  S_L &:= \{x \in A \setminus W_L : \exists u \in B_1^d,\, u x = x\}, &
+  S_R &:= \{x \in A \setminus W_R : \exists u \in B_1^d,\, x u = x\}, \\
+  R_2^s &:= \{v \in B_1^d \setminus R_2' : \exists u \in B_1^d \setminus \{v\},\, v u = v\}, &
+  E_\ell &:= \{v \in B_1^d \setminus (R_2' \cup R_2^s) : \exists u \in B_1^d,\, u v = v\}.
+\end{align*}
+Note that for every $u \in B_1^c$ and $x \in A$, we have $u x \in B_0 \cup R_1 \cup W_L \cup \{x\}$
+(\leandecl{mem\_b1\_mul\_A}); hence every $u \in B_1^d$ satisfies
+$|\{x \in A : u x \in B_0\}| \ge \lfloor a / 3 \rfloor$ (\leandecl{card\_toB0\_ge}). Similarly,
+every pair $u_1, u_2 \in B_1^c$ satisfies $u_1 u_2 \in B_0 \cup R_1 \cup C_1 \cup R_2' \cup W_L
+\cup W_2 \cup \{u_1, u_2\}$ (\leandecl{mem\_b1c\_mul\_b1c}).
+
+\begin{lemma}[{$14$-term swap inequality; \leandecl{card\_remB1\_le\_sum14}}]\label{lem:swap14}
+For every operation on~$[N]$ and every independent set~$A$ with $|A| = \alpha(\cdot)$,
+\begin{align*}
+  |B_1| &\le |R_1| + |C_1| + |\mathrm{Id}_L| + |\mathrm{Id}_R| + |\mathrm{Low}_L| +
+    |\mathrm{Low}_R| \\
+  &\quad + |R_2'| + |R_2^s| + |E_\ell| + |W_L| + |W_R| + |W_2| + |S_L| + |S_R|.
+\end{align*}
+\end{lemma}
+
+\begin{proof}
+Put $A_- := W_L \cup W_R \cup W_2 \cup S_L \cup S_R$ and $B_+ := B_1^d \setminus (R_2' \cup R_2^s
+\cup E_\ell)$, and consider $A' := (A \setminus A_-) \cup B_+$. We verify that $A'$ is
+multiplicatively independent:
+\begin{itemize}[leftmargin=2em]
+  \item $(A \setminus A_-)^2 \subseteq B_0$, which is disjoint from $A \cup B_1 \supseteq A'$.
+  \item For $u \in B_+ \subseteq B_1^d$ and $x \in A \setminus A_-$, we have $u x \notin B_1$
+    (else $u x \in R_1$, disjoint from $B_+$), $u x \ne x$ (since $x \notin W_L \cup S_L$), and
+    $u x \notin A \setminus \{x\}$ (else $u x \in W_L \subseteq A_-$), so $u x \notin A'$; dually,
+    $x u \notin A'$.
+  \item For $u_1, u_2 \in B_+$, we have $u_1 u_2 \notin A \setminus A_-$ (as $(B_1^c)^2 \cap A
+    \subseteq W_L \cup W_2 \subseteq A_-$) and $u_1 u_2 \notin B_+$ (if $u_1, u_2, u_1 u_2$ are
+    distinct then $u_1 u_2 \in R_2'$; if $u_1 u_2 = u_1 \ne u_2$ then $u_1 \in R_2^s$; if
+    $u_1 u_2 = u_2$, including $u_1 = u_2$, then $u_2 \in E_\ell$).
+\end{itemize}
+Since $A \setminus A_-$ and $B_+$ are disjoint and $|A'| \le \alpha(\cdot) = |A|$, we obtain
+$|B_+| \le |A \cap A_-| \le |A_-|$, and expanding $B_1 \setminus B_+$ and $A_-$ by the union bound
+gives the $14$-term inequality.
+\end{proof}
+
+\subsection{Equivalence-class frame and peak-branch elimination}
+If $m_1 < N / L_N^2$ (with $m_1 \ge 1$ when $a \ge 1$), specifying $A$ and $B_0$ costs $\le 4^N$,
+the block $A^2 \to B_0$ costs $m_1^{a^2}$, and the remaining $N^2 - a^2 \le 2 N^2 / D_\varepsilon$
+entries cost $N^{N^2 - a^2}$; by Lemma~\ref{lem:F0-gaps}(ii), this is at most $F_0(N)$ for large~$N$
+(\leandecl{small\_m1\_inflation}, \leandecl{card\_verySmall\_m1\_le}).
+
+For $m_1 \ge N / L_N^2$, consider the equivalence relations on~$B_0$ induced by left and right
+multiplication by~$A$, with $c_L$ and $c_R$ classes respectively, and set
+$d := \max(c_L, c_R) - 1 < m_1$ (\leandecl{dParam}, \leandecl{dParam\_lt\_coreB0}). Greedy partition
+refinement (\leandecl{exists\_sep\_subset}) selects separating subsets $S_L^0, S_R^0 \subseteq A$
+of size $\le d$ and factor witnesses $B_0 = \{x_b \cdot y_b : b \in B_0\}$ forming a valid class
+frame (\leandecl{ClassFrame}, \leandecl{ValidFrame}, \leandecl{exists\_validFrame}). Recording the
+$A^2$-entries on a border of $\le 2d + 1$ rows and $\le 2d + 1$ columns together with at most
+$2 m_1 (2d + 1)$ side entries of $(A \times B_0) \cup (B_0 \times A)$
+(\leandecl{card\_frameBdrR\_le}, \leandecl{card\_frameBdrC\_le}, \leandecl{card\_frameSide\_le})
+simultaneously determines all of $A \times B_0$, $B_0 \times A$, and $B_0^2$ (via $b \cdot b' =
+(b \cdot x_{b'}) \cdot y_{b'}$) and restricts every interior entry of~$A^2$ to a single
+equivalence class of size $\le m_1 - d$ (\leandecl{ab0\_eq\_and\_cell},
+\leandecl{op\_eq\_of\_smallM\_blocks}).
+
+Write $g := |R_1| + |C_1| + |R_2'| + |W_L| + |W_R| + |W_2|$ (\leandecl{gParam}) and collect the
+nine parameters $P = (m_1, q, r_1, c_1, r_2', w_L, w_R, w_2, d)$ (\leandecl{SmallParams},
+\leandecl{paramsOf}). Conditioning on the eight subsets $(A, B_0, R_1, C_1, R_2', W_L, W_R, W_2)$, the class frame,
+the blocks $B_1 \times B_0$, $B_0 \times B_1$, $B_1^2$, and $(A \times (B_1 \setminus C_1))$, plus
+associativity recovery of $R_1 \times A$ and $A \times C_1$, yields the shared multiplicative prefix
+(\leandecl{commonMul}, \leandecl{card\_le\_commonMul\_mul})
+\begin{align*}
+  C(N, P) &:= 2^{10 N} N^{2(r_1 + c_1) + 6(d + 1) + 2 q m_1 + 2 q(r_1 + c_1) + 2 m_1(2d + 1)} \\
+  &\quad \times (m_1 + g + 2)^{q^2} (m_1 + c_1 + w_R + 1)^{(q - c_1) a},
+\end{align*}
+leaving only $(B_1 \setminus R_1) \times A$ (palette $\le m_1 + r_1 + w_L + 1$) and $A^2$ (interior
+palette $\le m_1 - d$). Furthermore, applying Lemma~\ref{lem:indep} to $R_2'$, $W_L$, $W_2$, and
+$W_R$ gives a base fiber bound (\leandecl{fiber\_base\_le}) that eliminates $\Omega(g a)$ entries
+whenever $g$ is non-negligible.
+
+\begin{theorem}[{\leandecl{eventually\_card\_smallM\_le} and
+\leandecl{labelled\_semigroups\_upper}}]\label{thm:smallm}
+For all sufficiently large $N \in \N$, the number of semigroups on~$[N]$ with
+$D_\varepsilon \alpha(\cdot) \ge (D_\varepsilon - 1) N$ is at most $N^{N/4} F_0(N)$, and
+consequently $L(N) \le N^{N/3} F_0(N)$.
+\end{theorem}
+
+\begin{proof}
+In the \emph{base regime} (\leandecl{IsBaseTuple})---where $m_1 \notin [\frac{9}{20} N / L_N,
+\frac{11}{20} N / L_N]$, or $q \le L_N / 10$, or $q \le 168 g$, or $m_1 < 2 M_{\mathrm{th}} g$, or
+$q \le 56 d$---the product of $C(N, P)$ with the base fiber bound is at most
+$\exp\bigl(\frac{1}{5} N L_N\bigr) F_0(N)$ (\leandecl{log\_base\_tuple\_le}): off-peak~$m_1$ loses
+to Lemma~\ref{lem:F0-gaps}(i)--(iv) (since $m_1 + q \le N / D_\varepsilon$); $q \le L_N / 10$ gives
+excess $\le (1.18 + o(1)) q N \le \frac{1}{5} N L_N$; and $q \le 168 g$, $m_1 < 2 M_{\mathrm{th}} g$,
+or $q \le 56 d$ lose to the $\Omega(g N L_N)$ and $a^2 d / m_1 \approx 2 d N L_N$ savings.
+
+If $P(\cdot)$ is not a base tuple, then $m_1 \in [\frac{9}{20} N / L_N, \frac{11}{20} N / L_N]$,
+$q > L_N / 10$, $q > 168 g$, $m_1 \ge 2 M_{\mathrm{th}} g$, and $q > 56 d$. Note that in this peak
+regime $\log C(N, P) + q a \log m_1 + a^2 \log m_1 - \log F_0(N)$ cancels both $2 q a \log m_1$
+against $-2 q N \log m_1$ in $(N - m_1 - q)^2 \log m_1$, leaving a positive excess of at most
+$(1.18 + o(1)) q N$ (dominated by $2 q m_1 L_N \le 1.10 q N$ from $B_1 \times B_0$ and
+$B_0 \times B_1$; \leandecl{log\_branch\_base\_le}). Under $\cdot \mapsto \cdot^{\mathrm{op}}$, we
+have $g(\cdot^{\mathrm{op}}) \le 2 g(\cdot)$ and $d(\cdot^{\mathrm{op}}) = d(\cdot)$
+(\leandecl{gParam\_flipOp\_le}, \leandecl{dParam\_flipOp}), while the remaining eight terms of
+Lemma~\ref{lem:swap14} pair off as $(\mathrm{Id}_L, \mathrm{Id}_R)$, $(\mathrm{Low}_L,
+\mathrm{Low}_R)$, $(R_2^s \cup E_\ell)$, and $(S_L, S_R)$ with total size $\ge \frac{13}{14} q >
+\frac{6}{7} q$. Hence at least one of $\cdot$ and $\cdot^{\mathrm{op}}$ lies in the left peak-branch
+class (\leandecl{IsPeakBranch}), losing only a factor of~$2$:
+\begin{enumerate}[label=(F\arabic*),leftmargin=2.5em]
+  \item $q \le 14 |\mathrm{Id}_L|$ (\leandecl{fiber\_idL\_le}): fixing $\lfloor a / 3 \rfloor$
+    self-loops $u x = x$ for each $u \in \mathrm{Id}_L$ saves $\Omega(q N L_N)$
+    (\leandecl{card\_branch\_s13\_le}).
+  \item $q \le 14 |\mathrm{Low}_L|$ (\leandecl{fiber\_lowL\_le}): restricting $\lfloor a / 3 \rfloor$
+    entries in each row of $\mathrm{Low}_L$ to $R_1 \cup W_L$ of size $\le g \le m_1 /
+    M_{\mathrm{th}}$ saves $\ge \frac{1}{42} (\log M_{\mathrm{th}} - O(1)) q N > 1.29 q N$ since
+    $\log M_{\mathrm{th}} \ge 60$ (\leandecl{log\_branch\_s2\_le}).
+  \item $q \le 14 |R_2^s|$ (\leandecl{fiber\_r2s\_le}): for each $v \in R_2^s$, a witness
+    $u \in B_1^d \setminus \{v\}$ satisfies $v u = v$ and sends $\ge \lfloor a / 3 \rfloor$
+    elements of~$A$ into~$B_0$, recovering those $v x = v (u x)$ from $B_1 \times B_0$ and saving
+    $\Omega(q N L_N)$ (\leandecl{card\_branch\_s13\_le}).
+  \item $q \le 14 |E_\ell|$ with $|\{b \in B_0 : u b = b\}| \le m_1 / M_{\mathrm{th}}$ for all
+    $u \in B_1^d$ (\leandecl{fiber\_el\_le}): each $v \in E_\ell$ has $u v = v$ ($u \in B_1^d$), so
+    every $b = v x \in B_0$ satisfies $u b = b$, shrinking its $B_0$-palette to
+    $m_1 / M_{\mathrm{th}}$ across $a$ columns and saving $> 4 q N$
+    (\leandecl{log\_branch\_s4\_le}).
+  \item $q \le 14 |S_L|$ with the same fixed-point bound (\leandecl{fiber\_sL\_le}): for each
+    $x \in S_L$ with $u x = x$ ($u \in B_1^d$) and each $y \in A$, $b = x y \in B_0$ satisfies
+    $u b = b$, shrinking $|S_L| a$ entries of~$A^2$ to $m_1 / M_{\mathrm{th}}$ and saving $> 4 q N$
+    (\leandecl{log\_branch\_s5\_le}).
+  \item Some $u^* \in B_1^d$ fixes $> \lfloor m_1 / M_{\mathrm{th}} \rfloor$ elements of~$B_0$
+    (\leandecl{fiber\_ustar\_le}): since $u^*$ maps $\ge \lfloor a / 3 \rfloor$ elements $x \in A$
+    into~$B_0$, for each such~$x$ and each $y \in A$ the product $u^*(x y) = (u^* x) y$ is already
+    fixed in $B_0 \times A$, so Lemma~\ref{lem:fiber}(a) cuts the $A^2$-palette to
+    $m_1 - \lfloor m_1 / M_{\mathrm{th}} \rfloor$ on $\ge 0.30 N^2$ pairs, saving
+    $\ge \frac{3}{20} N^2 / M_{\mathrm{th}} > 1.18 N^2 / D_\varepsilon \ge 1.18 q N$ because
+    $800 M_{\mathrm{th}} \le D_\varepsilon$ (\leandecl{log\_branch\_s6\_le},
+    \leandecl{card\_branch\_s456\_le}).
+\end{enumerate}
+Thus every peak tuple has count $\le F_0(N)$ (\leandecl{card\_branch\_tuple\_le}). Summing over the
+at most $(N + 1)^9$ parameter tuples (\leandecl{card\_smallParams\_image\_le}) plus the
+$m_1 < N / L_N^2$ regime yields at most $N^{N/4} F_0(N)$ small-$m$ semigroups; adding
+Theorem~\ref{thm:largem} gives $L(N) \le (1 + N^{N/4}) F_0(N) \le N^{N/3} F_0(N)$ for large~$N$,
+proving Theorem~\ref{thm:labelled}.
+\end{proof}
+
+\section{Minimal Ideals, Green's Action Compression, and Rees Quotients}\label{sec:rees}
+
+Let $n \ge 2$ and let $\cdot$ be an associative operation on~$[n]$. Iterated powers $x^{t + 1}$
+(\leandecl{opPow}, \leandecl{opPow\_add}) in any nonempty finite subset closed under~$\cdot$ contain
+an idempotent $e = e \cdot e$ by pigeonhole repetition $x^p = x^{p + q}$
+(\leandecl{exists\_idempotent\_pow}, \leandecl{opPow\_mem}). A subset $I \subseteq [n]$ is a
+\emph{two-sided ideal} (\leandecl{IsTwoSidedIdeal}) if $I \ne \emptyset$ and $a x, x a \in I$ for
+all $x \in I$, $a \in [n]$; taking one of minimum cardinality yields a \emph{minimal ideal}~$M$
+(\leandecl{IsMinIdeal}, \leandecl{exists\_minIdeal}). If $\cdot$ has no two-sided zero, then
+$r := |M| \ge 2$ (\leandecl{two\_le\_card\_minIdeal}), because any singleton ideal $\{z\}$ consists
+of a two-sided zero.
+
+For every $k \in M$, the sandwich product $M k M$ is a nonempty two-sided ideal of~$[n]$ contained
+in~$M$, so $M k M = M$ (\leandecl{minIdeal\_sandwich}); in particular, the restriction of~$\cdot$
+to~$M$ is a \emph{finite simple semigroup} (\leandecl{IsSimpleSemigroup}). Define $R(k) := k M$ and
+$L(k) := M k$ (\leandecl{minRight}, \leandecl{minLeft}).
+
+\begin{lemma}[{Green's partition and action compression; \leandecl{minRight\_structure},
+\leandecl{minLeft\_structure}, \leandecl{action\_compression},
+\leandecl{minIdeal\_elem\_eq\_of\_mul\_eq}}]\label{lem:action}
+Let $M$ be a minimal ideal of $([n], \cdot)$ with $r = |M| \ge 2$.
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+  \item The sets $\{R(k) : k \in M\}$ partition~$M$ into minimal right ideals of~$M$, each
+    containing an idempotent~$e$ with $e x = x$ for all $x \in R(k)$; dually, $\{L(k) : k \in M\}$
+    partitions~$M$ into minimal left ideals of~$M$, each containing an idempotent~$f$ with
+    $x f = x$ for all $x \in L(k)$.
+  \item There exist subsets $E_L, E_R \subseteq M$ with $|E_L| + |E_R| \le r + 1$ such that every
+    $k \in M$ admits $e \in E_L$ with $e k = k$ and $f \in E_R$ with $k f = k$.
+  \item If $u, v \in M$ satisfy $u z = v z$ and $z u = z v$ for all $z \in M$, then $u = v$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) Choose $y_0 \in M$ minimizing $|R(y_0)|$. For any $k \in M$, since $M y_0 M = M$, write
+$k = s y_0 t$ with $s, t \in M$; then $R(k) = s y_0 t M \subseteq s R(y_0)$, so $|R(k)| \le
+|R(y_0)|$, and every $x \in R(k)$ satisfies $x M \subseteq R(k)$ with $|x M| = |R(y_0)| = |R(k)|$,
+forcing $x M = R(k)$. Hence $k \in R(k)$ (as $k \in M = k M M = R(k) M = R(k)$), the sets $R(k)$
+partition~$M$, and writing $k = k u$ ($u \in R(k)$) lets an idempotent power~$e$ of~$k$ (or of a
+$w \in R(k)$ with $w k = k$ from $R(k) k \subseteq R(k)$) satisfy $e x = x$ for all $x \in R(k)$.
+Passing to $\cdot^{\mathrm{op}}$ gives the left-ideal statement.
+
+(b) Pick one left-identity idempotent $e_R \in R$ for each distinct $R \in \mathcal{R} :=
+\{R(k) : k \in M\}$ and one right-identity idempotent $f_L \in L$ for each $L \in \mathcal{L} :=
+\{L(k) : k \in M\}$, forming $E_L$ and $E_R$ of sizes $a \le |\mathcal{R}|$ and $b \le
+|\mathcal{L}|$. The map $(R, L) \mapsto e_R f_L \in R \cap L \subseteq M$ is injective because the
+blocks of $\mathcal{R}$ and of $\mathcal{L}$ are pairwise disjoint, so $|\mathcal{R}|\,
+|\mathcal{L}| \le r$. Since $|\mathcal{R}|, |\mathcal{L}| \ge 1$, we have
+$(|\mathcal{R}| - 1)(|\mathcal{L}| - 1) \ge 0$, whence $|E_L| + |E_R| \le |\mathcal{R}| +
+|\mathcal{L}| \le |\mathcal{R}|\, |\mathcal{L}| + 1 \le r + 1$.
+
+(c) Let $f_1 \in L(u) \subseteq M$ satisfy $x f_1 = x$ for all $x \in L(u)$. Since $v \in L(v) =
+M v = M u = L(u)$ by $z u = z v$, we have $u = u f_1 = v f_1 = v$.
+\end{proof}
+
+Write $\mathrm{simpleCount}(r)$ for the number of simple semigroup operations on~$[r]$
+(\leandecl{simpleCount}).
+
+\begin{lemma}[{\leandecl{exists\_small\_generating\_set} and
+\leandecl{simpleCount\_le}}]\label{lem:simple}
+For every integer $r \ge 2$,
+\[
+  \mathrm{simpleCount}(r) \le r^{\,r(\lfloor \log_2 r \rfloor + 8)}.
+\]
+\end{lemma}
+
+\begin{proof}
+Let $\cdot$ be a simple semigroup operation on $M = [r]$ and pick an idempotent $e_0 \in M$,
+setting $R_0 := e_0 M$, $L_0 := M e_0$, and $H := R_0 \cap L_0$. By Lemma~\ref{lem:action}(a), $H$
+is a finite group of order $|H| \le r$ with identity~$e_0$: every $h \in H$ satisfies $e_0 h =
+h e_0 = h$, and $h H = H = H h$ gives two-sided inverses. By greedy coset doubling (adjoining an
+element outside the generated subgroup doubles its order at each step), $H$ has a generating subset
+$G_0$ of size at most $g_{\max} := \lfloor \log_2 r \rfloor$
+(\leandecl{exists\_small\_generating\_set}); because $H$ is finite, $G_0$ already generates~$H$ as a
+submonoid. Next, for each minimal right ideal~$R$ choose $u_R \in R \cap L_0$ and $u_R' \in R_0$
+with $u_R' u_R = e_0$, and for each minimal left ideal~$L$ choose $v_L \in R_0 \cap L$ and
+$v_L' \in L_0$ with $v_L v_L' = e_0$ (Rees frame). Then every $k \in R \cap L$ decomposes as
+$k = u(k) h(k) v(k)$ with $u(k) = u_R$, $v(k) = v_L$, and $h(k) = u_R' k v_L' \in H$. The product
+$k_1 k_2 = u(k_1) \bigl(h(k_1) (v(k_1) u(k_2)) h(k_2)\bigr) v(k_2)$ lies in $u(k_1) H v(k_2)$,
+where all sandwich entries $v(k_1) u(k_2) \in H$ and products in~$H$ are determined by the left
+translations of $G_0$ on~$M$, the maps $u, h, v : M \to M$, and the boundary rows/columns needed to
+evaluate the frame. Encoding $(e_0, G_0, (g \cdot -)_{g \in G_0}, u, h, v)$ and the sandwich matrix
+on $a \times b$ of size $ab \le r$ yields an injective key of size at most
+$r^{r(g_{\max} + 8)}$.
+\end{proof}
+
+\begin{theorem}[{Zero-free isomorphism-class bound; \leandecl{classesNoZero\_le}}]%
+\label{thm:nozero-le}
+For every integer $n \ge 2$,
+\[
+  \mathrm{classesNoZero}(n)
+  \le \sum_{r = 2}^{n} 4^r\, \mathrm{simpleCount}(r)\, r^{(r + 1)(n - r)}\, L(n - r + 1).
+\]
+\end{theorem}
+
+\begin{proof}
+Note first that \leandecl{Iso} is an equivalence relation respecting \leandecl{HasZero}
+(\leandecl{iso\_refl}, \leandecl{iso\_symm}, \leandecl{iso\_trans}, and
+\leandecl{hasZero\_of\_iso}), so $\mathrm{classes}(n)$ splits as
+$\mathrm{classesWithZero}(n) + \mathrm{classesNoZero}(n)$
+(\leandecl{classes\_eq\_add}). Given any zero-free isomorphism class, pick a representative with
+minimal ideal~$M$ of size $r \in \{2, \dots, n\}$ and apply a permutation placing~$M$ on the tail
+$T_r := \{n - r, \dots, n - 1\}$, with complement $X_r := \{0, \dots, n - r - 1\}$. Thus it
+suffices to show that for each fixed $r \in \{2, \dots, n\}$, the number of zero-free semigroups on
+$[n]$ having~$T_r$ as a minimal ideal is at most $4^r\, \mathrm{simpleCount}(r)\,
+r^{(r + 1)(n - r)}\, L(n - r + 1)$.
+
+For each such operation~$\cdot$, identify~$T_r$ with~$[r]$ via $j \mapsto n - r + j$, choose
+$E_L, E_R \subseteq T_r$ from Lemma~\ref{lem:action}(b) with $|E_L| + |E_R| \le r + 1$, and form the
+labelled Rees quotient $Q(\cdot)$ on $[n - r + 1]$ sending $(x, y)$ to $x \cdot y$ if $x, y < n - r$
+and $x \cdot y < n - r$, and to the collapsed zero element $n - r$ otherwise; $Q(\cdot)$ is
+associative because~$T_r$ is a two-sided ideal (\leandecl{reesQ\_is\_assoc}), so
+$Q(\cdot) \in \mathrm{allSemigroups}(n - r + 1)$. Record:
+\begin{enumerate}[label=(\roman*),leftmargin=2.2em]
+  \item the pair $(E_L, E_R)$ ($\le 2^r \cdot 2^r = 4^r$ choices), the simple table on~$T_r$
+    ($\le \mathrm{simpleCount}(r)$ choices), and $Q(\cdot)$ ($\le L(n - r + 1)$ choices);
+  \item the boundary values $x \cdot e \in T_r$ for $(x, e) \in X_r \times E_L$ and $f \cdot x \in
+    T_r$ for $(f, x) \in E_R \times X_r$, giving at most
+    $r^{(|E_L| + |E_R|)(n - r)} \le r^{(r + 1)(n - r)}$ choices.
+\end{enumerate}
+We verify injectivity: suppose $\cdot$ and $\star$ share all recorded data. They agree on
+$T_r \times T_r$ directly. For $x \in X_r$ and $k \in T_r$, pick $e \in E_L$ with $e \cdot k =
+e \star k = k$; then $x \cdot k = x \cdot (e \cdot k) = (x \cdot e) \cdot k = (x \star e) \star k =
+x \star k$. Dually, using $f \in E_R$ with $k \cdot f = k$, they agree on $T_r \times X_r$. Finally,
+for $x, y \in X_r$, if $Q(\cdot)(x, y) < n - r$ then $x \cdot y = Q(\cdot)(x, y) = Q(\star)(x, y) =
+x \star y$; otherwise both $u := x \cdot y$ and $v := x \star y$ lie in~$T_r$, and for every
+$z \in T_r$ we have $u \cdot z = x \cdot (y \cdot z) = x \star (y \star z) = v \star z = v \cdot z$
+(as $y \cdot z = y \star z \in T_r$) and symmetrically $z \cdot u = z \cdot v$, whence $u = v$ by
+Lemma~\ref{lem:action}(c).
+\end{proof}
+
+\section{Proof of the Main Theorems}\label{sec:assembly}
+
+We first record the elementary $3$-nilpotent lower bound on $\mathrm{classesWithZero}(n)$.
+
+\begin{lemma}[{\leandecl{F0\_le\_classesWithZero\_mul\_factorial} and
+\leandecl{classesWithZero\_pos}}]\label{lem:cz-lb}
+For every integer $n \ge 2$, we have $F_0(n) \le \mathrm{classesWithZero}(n)\, n!$ and
+$\mathrm{classesWithZero}(n) \ge 1$.
+\end{lemma}
+
+\begin{proof}
+For any $1 \le m < n$ and any map $g : \{m, \dots, n - 1\}^2 \to \{0, \dots, m - 1\}$, extending~$g$
+by~$0$ whenever either argument lies in $\{0, \dots, m - 1\}$ defines an associative operation on
+$[n]$ (every triple product equals~$0$) with two-sided zero~$0$, and distinct maps~$g$ yield
+distinct operations. Taking the maximum over $1 \le m < n$ produces at least $F_0(n)$ labelled
+semigroups on~$[n]$ with a zero. On the other hand, picking a representative of each isomorphism
+class and acting by all $n!$ permutations of~$[n]$ surjects onto the set of labelled semigroups with
+a zero, so $F_0(n) \le \mathrm{classesWithZero}(n)\, n!$, and $F_0(n) \ge 1$ forces
+$\mathrm{classesWithZero}(n) \ge 1$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:quant}]
+Choose $N_1$ so that Theorem~\ref{thm:labelled} holds for all $N \ge N_1$, and take $n \ge
+\max(2 N_1 + 20, 10000)$ large enough that Lemmas~\ref{lem:F0-gaps} and~\ref{lem:shift} hold,
+$L := \log n > 10000$, and $\log(2 L) / L < 10^{-3}$; then $\log(5 L) \le L / 100$ and
+$1000 L \le n$ (since $n = e^L \ge L^3 / 6$). By Lemma~\ref{lem:cz-lb}, $n! \le n^n$, and
+Theorem~\ref{thm:nozero-le},
+\[
+  \frac{\mathrm{classesNoZero}(n)}{\mathrm{classesWithZero}(n)}
+  \le \sum_{r = 2}^{n} 4^r\, \mathrm{simpleCount}(r)\, r^{(r + 1)(n - r)}\, L(n - r + 1)\,
+  \frac{n^n}{F_0(n)}.
+\]
+We claim that every summand $T_r$ ($2 \le r \le n$) satisfies $T_r \le \exp(-\frac{3}{5} n L)$. Note first
+that $\log\mathrm{simpleCount}(r) \le r(2 \log r + 8)\log r \le r(2 L + 8) L$ by
+Lemma~\ref{lem:simple} (since $\lfloor \log_2 r \rfloor \le \log r / \log 2 \le 2 \log r$).
+
+\emph{Case~1: $2 \le r \le \lfloor n / 2 \rfloor + 1$.} Put $s := r - 1 \in [1, \lfloor n / 2
+\rfloor]$, so $n - r + 1 = n - s \ge N_1$. Applying Theorem~\ref{thm:labelled} to $L(n - s)$ and
+Lemma~\ref{lem:shift} (with $1 - 2n / (L(2n - s)) \ge 99/100$ and $L - \log(5 L) \ge \frac{99}{100}
+L$, hence product coefficient $\ge 98/100$) yields
+\[
+  \log T_r
+  \le 2r + r(2 L + 8) L + (r + 1)(n - r)\log r + \frac{4}{3} n L
+  - \frac{98}{100} s(2n - s) L.
+\]
+\begin{itemize}[leftmargin=2em]
+  \item For $r \in \{2, 3, 4, 5\}$ ($s \in \{1, 2, 3, 4\}$), we have $\log r \le \log 5 < 2$, so
+    $(r + 1)(n - r)\log r \le 12 n \le \frac{3}{250} n L$, while $2r + r(2 L + 8) L \le
+    \frac{1}{50} n L$ and $\frac{98}{100} s(2n - s) L \ge \frac{98}{100}(2n - 3) L$; thus
+    $\log T_r \le \bigl(\frac{4}{3} + \frac{1}{25} - 1.95\bigr) n L < -\frac{3}{5} n L$.
+  \item For $6 \le r \le \lfloor n / 2 \rfloor + 1$ ($5 \le s \le \lfloor n / 2 \rfloor$), bounding
+    $\log r \le L$ and $2r + r(2 L + 8) L \le \frac{1}{50} s n L$ divides by~$L$ to the quadratic
+    \[
+      -\frac{98}{100} s(2n - s) + (s + 2)(n - s - 1) + \frac{4}{3} n + \frac{1}{50} s n
+      = -\frac{1}{50} s^2 - \Bigl(\frac{47}{50} s - \frac{10}{3}\Bigr) n - 3s - 2
+      \le -\frac{3}{5} n,
+    \]
+    since $\frac{47}{50} \cdot 5 - \frac{10}{3} = \frac{41}{30} > \frac{3}{5}$.
+\end{itemize}
+
+\emph{Case~2: $\lfloor n / 2 \rfloor + 1 < r \le n$.} Set $k := n - r + 1 \le n / 2$ and use the
+trivial bound $L(k) \le k^{k^2}$. Since $n - r \le k \le n / 2$, we have $(r + 1)(n - r)\log r +
+k^2 \log k \le \bigl(\frac{3}{4} n^2 + n\bigr) L$, whereas $\log F_0(n) \ge \frac{9}{10} n^2 L$ by
+\eqref{eq:F0-lb} and the remaining terms $r \log 4 + r(2 L + 8) L + n L$ are at most
+$\frac{1}{25} n^2 L$; hence $\log T_r \le -\frac{1}{10} n^2 L \le -\frac{3}{5} n L$.
+
+Summing over the $n - 1 \le n$ indices $r \in \{2, \dots, n\}$ gives
+$\mathrm{classesNoZero}(n) / \mathrm{classesWithZero}(n) \le n \exp(-\frac{3}{5} n L) =
+\exp(L - \frac{3}{5} n L) \le \exp(-\frac{1}{2} n L)$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main} and Corollaries~\ref{cor:lr} and~\ref{cor:equiv}]
+Since $-\frac{1}{2} n \log n \to -\infty$, Theorem~\ref{thm:quant} yields
+\[\rho_n := \frac{\mathrm{classesNoZero}(n)}{\mathrm{classesWithZero}(n)} \longrightarrow 0
+\qquad (n \to \infty)\]
+(\leandecl{tendsto\_classesNoZero\_div\_classesWithZero}). For every $n \ge 2$, we have
+$\mathrm{classesWithZero}(n) > 0$ and $\mathrm{classes}(n) = \mathrm{classesWithZero}(n) +
+\mathrm{classesNoZero}(n)$, whence $\mathrm{classesWithZero}(n) / \mathrm{classes}(n) =
+(1 + \rho_n)^{-1} \to 1$, proving Theorem~\ref{thm:main}.
+
+For Corollary~\ref{cor:lr}, every two-sided zero is a left zero, and quotient projection gives
+injections witnessing $\mathrm{classesWithZero}(n) \le \mathrm{classesWithLeftOrRightZero}(n) \le
+\mathrm{classes}(n)$ for all $n \ge 2$; dividing by $\mathrm{classes}(n) > 0$ and squeezing yields
+limit~$1$.
+
+For Corollary~\ref{cor:equiv}, \leandecl{IsoOrAntiIso} is an equivalence relation respecting
+\leandecl{HasZero}. Choosing a representative~$s$ of each with-zero equivalence class~$e$ and
+mapping $(e, 0) \mapsto [s]$ and $(e, 1) \mapsto [s^{\mathrm{op}}]$ surjects onto the with-zero
+isomorphism classes, so $\mathrm{classesWithZero}(n) \le 2\,\mathrm{equivClassesWithZero}(n)$.
+Likewise, sending with-zero equivalence classes and zero-free isomorphism classes into all
+equivalence classes is surjective, so $\mathrm{equivClasses}(n) \le \mathrm{equivClassesWithZero}(n)
++ \mathrm{classesNoZero}(n)$. For $n \ge 2$, we obtain
+\[
+  \frac{1}{1 + 2 \rho_n}
+  \le \frac{\mathrm{equivClassesWithZero}(n)}{\mathrm{equivClassesWithZero}(n) +
+    \mathrm{classesNoZero}(n)}
+  \le \frac{\mathrm{equivClassesWithZero}(n)}{\mathrm{equivClasses}(n)} \le 1,
+\]
+and squeezing as $\rho_n \to 0$ gives limit~$1$.
+\end{proof}
+
+\section{Lean 4 Formalization and Verification}\label{sec:lean}
+
+The complete proof is formalized in Lean~4 over Mathlib in the namespace
+\leandecl{Mathoverflow476254}, organized into two modules totaling $10{,}938$ lines over $14$
+selective Mathlib imports:
+\begin{itemize}[leftmargin=2em]
+  \item \texttt{Mathoverflow476254/LabelledUpper.lean} ($8{,}670$ lines): Sections~\ref{sec:prelim},
+    \ref{sec:largem}, and~\ref{sec:smallm}, culminating in Theorem~\ref{thm:labelled}
+    (\leandecl{labelled\_semigroups\_upper}).
+  \item \texttt{Mathoverflow476254.lean} ($2{,}268$ lines): Sections~\ref{sec:rees}
+    and~\ref{sec:assembly}, culminating in Theorems~\ref{thm:main} and~\ref{thm:quant} and
+    Corollaries~\ref{cor:lr} and~\ref{cor:equiv}.
+\end{itemize}
+Both modules compile with zero \texttt{sorry}, zero warnings under the standard Mathlib linter set,
+zero \texttt{decide} or \texttt{native\_decide} calls, and zero heartbeat-limit overrides. Kernel
+axiom checks and an independent \texttt{comparator} verification against a $103$-line pure-Mathlib
+\texttt{Challenge.lean} confirm that all five exported theorems depend solely on the three standard
+axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}. Table~\ref{tab:align}
+summarizes the correspondence between the mathematical results and their Lean declarations; line
+numbers prefixed by \texttt{LU:} refer to \texttt{Mathoverflow476254/LabelledUpper.lean} and
+unprefixed numbers refer to \texttt{Mathoverflow476254.lean}.
+
+\begin{table}[htbp]
+\centering
+\caption{Alignment between mathematical statements and Lean~4 declarations in namespace
+\leandecl{Mathoverflow476254}.}\label{tab:align}
+\small
+\begin{tabular}{@{} >{\raggedright\arraybackslash}p{0.35\textwidth}
+                    >{\raggedright\arraybackslash}p{0.46\textwidth}
+                    >{\raggedright\arraybackslash}p{0.13\textwidth} @{}}
+\toprule
+Result / concept & Lean~4 declaration(s) & Line(s) \\
+\midrule
+Semigroups, zero, isomorphism & \leandecl{Assoc}, \leandecl{HasZero}, \leandecl{Iso},
+  \leandecl{classes}, \leandecl{classesWithZero} & \texttt{LU:}41; 37--49 \\
+Fiber \& digraph independent sets (Lemmas~\ref{lem:fiber}--\ref{lem:indep}) &
+  \leandecl{card\_fiber\_le\_of\_fix}, \leandecl{exists\_indep\_one},
+  \leandecl{exists\_indep\_two} & \texttt{LU:}211, 307, 398 \\
+$F_0(N)$ concavity gaps (Lemma~\ref{lem:F0-gaps}) & \leandecl{F0},
+  \leandecl{eventually\_log\_F0\_ge}, \leandecl{eventually\_phi\_gaps} & \texttt{LU:}415, 456, 711 \\
+Left-compression steps (Lemma~\ref{lem:compsteps}) & \leandecl{ValidSteps},
+  \leandecl{exists\_validSteps}, \leandecl{op\_eq\_of\_validSteps\_univ} & \texttt{LU:}893, 901, 980 \\
+Large-$m$ regime (Theorem~\ref{thm:largem}) & \leandecl{card\_fiber\_largeM\_middle\_le},
+  \leandecl{eventually\_card\_largeM\_le\_F0} & \texttt{LU:}1324, 2717 \\
+$14$-term swap \& class frame (Lemma~\ref{lem:swap14}) & \leandecl{card\_remB1\_le\_sum14},
+  \leandecl{exists\_validFrame}, \leandecl{op\_eq\_of\_smallM\_blocks} & \texttt{LU:}3552, 3810, 4030 \\
+Small-$m$ base \& six peak branches & \leandecl{fiber\_base\_le},
+  \leandecl{log\_base\_tuple\_le}, \leandecl{card\_branch\_tuple\_le},
+  \leandecl{eventually\_card\_smallM\_le} & \texttt{LU:}4641, 7188, 8083, 8362 \\
+Labelled upper bound (Theorem~\ref{thm:labelled}) & \leandecl{allSemigroups},
+  \leandecl{labelled\_semigroups\_upper} & \texttt{LU:}828, 8637 \\
+Green's action compression \& simple count (Lemmas~\ref{lem:action}--\ref{lem:simple}) &
+  \leandecl{action\_compression}, \leandecl{simpleCount\_le},
+  \leandecl{minIdeal\_elem\_eq\_of\_mul\_eq} & 285, 453, 944 \\
+Zero-free Rees-quotient bound (Theorem~\ref{thm:nozero-le}) & \leandecl{classesNoZero},
+  \leandecl{reesQ\_is\_assoc}, \leandecl{classesNoZero\_le} & 898, 957, 987 \\
+$F_0$ shift \& lower bound (Lemmas~\ref{lem:shift}, \ref{lem:cz-lb}) &
+  \leandecl{F0\_le\_classesWithZero\_mul\_factorial}, \leandecl{eventually\_log\_F0\_shift} &
+  1395, 1498 \\
+Quantitative $n^{-n/2}$ decay (Theorem~\ref{thm:quant}) &
+  \leandecl{eventually\_classesNoZero\_div\_le} & 1609 \\
+Main theorem \& corollaries (Thm.~\ref{thm:main}, Cors.~\ref{cor:lr}--\ref{cor:equiv}) &
+  \leandecl{mathoverflow\_476254}, \leandecl{classesWithLeftOrRightZero\_tendsto\_one},
+  \leandecl{equivClassesWithZero\_tendsto\_one} & 2004, 2031, 2098 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{99}
+
+\bibitem{Baez2020}
+J.~C.~Baez, \emph{Are most semigroups nilpotent of degree~3?}, MathOverflow question~357489 (2020),
+\url{https://mathoverflow.net/questions/357489}.
+
+\bibitem{CliffordPreston1961}
+A.~H.~Clifford and G.~B.~Preston, \emph{The Algebraic Theory of Semigroups}, Vol.~I, Mathematical
+Surveys, No.~7, American Mathematical Society, Providence, RI, 1961.
+
+\bibitem{DistlerJeffersonKelseyKotthoff2012}
+A.~Distler, C.~Jefferson, T.~Kelsey, and L.~Kotthoff, \emph{The semigroups of order~10}, in
+\emph{Principles and Practice of Constraint Programming (CP~2012)}, Lecture Notes in Comput.\ Sci.,
+vol.~7514, Springer, Heidelberg, 2012, pp.~883--899.
+
+\bibitem{DistlerKelsey2014}
+A.~Distler and T.~Kelsey, \emph{The semigroups of order~9 and their automorphism groups}, Semigroup
+Forum \textbf{88} (2014), no.~1, 93--112.
+
+\bibitem{DistlerMitchell2012}
+A.~Distler and J.~D.~Mitchell, \emph{The number of nilpotent semigroups of degree~3}, Electron.\ J.\
+Combin.\ \textbf{19} (2012), no.~2, Paper~51, 19~pp.
+
+\bibitem{DolinkaFitzGeraldMitchell2025}
+I.~Dolinka, D.~G.~FitzGerald, and J.~D.~Mitchell, \emph{Semirigidity and the enumeration of
+nilpotent semigroups of index three}, Semigroup Forum (2025/2026),
+\texttt{doi:10.1007/s00233-025-10608-0}, \texttt{arXiv:2411.00466}.
+
+\bibitem{EdwardsMitchellRagavan2025}
+J.~Edwards, J.~D.~Mitchell, and P.~Ragavan, \emph{Counting finite semirings}, preprint (2025),
+\texttt{arXiv:2507.03709}.
+
+\bibitem{Forsythe1955}
+G.~E.~Forsythe, \emph{SWAC computes $126$ distinct semigroups of order~$4$}, Proc.\ Amer.\ Math.\
+Soc.\ \textbf{6} (1955), 443--447.
+
+\bibitem{Gavrylkiv2026}
+V.~M.~Gavrylkiv, \emph{On rectangular ideal extensions of left zero semigroups by null semigroups},
+Semigroup Forum (2026), \texttt{doi:10.1007/s00233-026-10632-8}.
+
+\bibitem{Green1951}
+J.~A.~Green, \emph{On the structure of semigroups}, Ann.\ of Math.\ (2) \textbf{54} (1951),
+163--172.
+
+\bibitem{Grillet2014}
+P.~A.~Grillet, \emph{Semigroups that are almost $\mathcal{N}_3$}, Comm.\ Algebra \textbf{42} (2014),
+no.~5, 1973--1993.
+
+\bibitem{Grillet2015}
+P.~A.~Grillet, \emph{Counting semigroups}, Comm.\ Algebra \textbf{43} (2015), no.~2, 574--596.
+
+\bibitem{JurgensenMiglioriniSzep1991}
+H.~J\"urgensen, F.~Migliorini, and J.~Sz\'ep, \emph{Semigroups}, Akad\'emiai Kiad\'o, Budapest,
+1991.
+
+\bibitem{KleitmanRothschildSpencer1976}
+D.~J.~Kleitman, B.~R.~Rothschild, and J.~H.~Spencer, \emph{The number of semigroups of order~$n$},
+Proc.\ Amer.\ Math.\ Soc.\ \textbf{55} (1976), no.~1, 227--232.
+
+\bibitem{KoubekRodl1985}
+V.~Koubek and V.~R\"odl, \emph{Note on the number of monoids of order~$n$}, Comment.\ Math.\ Univ.\
+Carolin.\ \textbf{26} (1985), no.~2, 309--314.
+
+\bibitem{Rees1940}
+D.~Rees, \emph{On semi-groups}, Proc.\ Cambridge Philos.\ Soc.\ \textbf{36} (1940), 387--400.
+
+\bibitem{SatohYamaTokizawa1994}
+S.~Satoh, K.~Yama, and M.~Tokizawa, \emph{Semigroups of order~8}, Semigroup Forum \textbf{49}
+(1994), no.~1, 7--29.
+
+\bibitem{Suschkewitsch1928}
+A.~K.~Suschkewitsch, \emph{\"Uber die endlichen Gruppen ohne das Gesetz der eindeutigen
+Umkehrbarkeit}, Math.\ Ann.\ \textbf{99} (1928), 30--50.
+
+\bibitem{Sweeney2024}
+D.~Sweeney, \emph{Do most semigroups have a zero?}, MathOverflow question~476254 (August~2, 2024),
+\url{https://mathoverflow.net/questions/476254}.
+
+\bibitem{Sweeney2025}
+D.~Sweeney, \emph{Homotopy types of small semigroups}, preprint (2025),
+\texttt{arXiv:2502.05276}.
+
+\end{thebibliography}
+
+\end{document}

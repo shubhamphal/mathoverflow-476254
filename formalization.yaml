@@ -1,0 +1,153 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Asymptotically Almost All Finite Semigroups Have a Zero (MathOverflow 476254)"
+  description: >-
+    Unconditional, completely self-contained Lean 4 resolution of MathOverflow
+    question 476254 (Dennis Sweeney, August 2024, "Do most semigroups have a
+    zero?"), with companion AMS LaTeX paper in paper/mathoverflow_476254.tex.
+    Proves that the proportion of isomorphism classes of finite semigroups of
+    order n (OEIS A027851) containing a two-sided zero element tends to 1 as n
+    tends to infinity, with explicit super-exponential decay
+    classesNoZero(n) / classesWithZero(n) <= exp(-(1 / 2) * n * log n) for all
+    sufficiently large n, together with Sweeney's weaker statement (2) for left
+    or right zeros (implying contractible classifying spaces BS for
+    asymptotically 100% of isomorphism classes), the corresponding density-1
+    theorem for equivalence classes up to isomorphism and anti-isomorphism
+    (OEIS A001423), and a self-contained first-principles upper bound
+    L(N) <= N^(N / 3) * F0(N) on the number of labelled semigroups of order N
+    (OEIS A023814), where F0(N) = max_{1 <= m < N} m^((N - m)^2).
+  authors:
+    - "Shubham Milind Phal"
+    - "Gemini (Google DeepMind)"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "Shubham Milind Phal"
+
+classification:
+  arxiv: ["math.GR", "math.CO"]
+  msc2020: ["20M10", "05A16", "20M12"]
+
+sources:
+  - title: "Asymptotically Almost All Finite Semigroups Have a Zero"
+    authors:
+      - "Shubham Milind Phal"
+      - "Gemini (Google DeepMind)"
+    type: "original-proof"
+    location: "paper/mathoverflow_476254.tex"
+    relationship: "other"
+    note: "Complete, self-contained resolution of Questions (1) and (2) of MathOverflow 476254 and the equivalence-class variant via minimal-ideal Rees quotients, Green's action compression, and a self-contained first-principles labelled semigroup upper bound L(N) <= N^(N / 3) * F0(N), with standalone AMS LaTeX paper (paper/mathoverflow_476254.tex, paper/mathoverflow_476254.pdf)."
+    license: "Apache-2.0"
+    author_endorsement: "participated"
+  - title: "Do most semigroups have a zero?"
+    contributors:
+      - name: "Dennis Sweeney"
+        role: "problem-proposer"
+    id: "https://mathoverflow.net/questions/476254"
+    type: "web post"
+    location: "https://mathoverflow.net/questions/476254"
+    relationship: "background"
+    note: "MathOverflow question 476254 (asked August 2, 2024, unedited), posing Question (1) on the asymptotic density of isomorphism classes of finite semigroups of order n with a two-sided zero, Question (2) on those with a left or right zero, and noting the equivalent formulation up to isomorphism and anti-isomorphism."
+    license: "CC-BY-SA-4.0"
+    author_endorsement: "not-contacted"
+  - title: "The number of semigroups of order n"
+    authors:
+      - "Daniel J. Kleitman"
+      - "Bruce R. Rothschild"
+      - "Joel H. Spencer"
+    id: "https://doi.org/10.1090/S0002-9939-1976-0414380-0"
+    type: "article"
+    location: "Proceedings of the American Mathematical Society 55 (1976), no. 1, 227-232"
+    relationship: "background"
+    note: "Classical enumeration paper on labelled semigroups of order n; not invoked in our proof, which establishes the labelled upper bound L(N) <= N^(N / 3) * F0(N) directly from first principles in Mathoverflow476254/LabelledUpper.lean."
+    license: "unknown"
+    author_endorsement: "not-contacted"
+  - title: "Semirigidity and the enumeration of nilpotent semigroups of index three"
+    authors:
+      - "Igor Dolinka"
+      - "Desmond G. FitzGerald"
+      - "James D. Mitchell"
+    id: "https://doi.org/10.1007/s00233-025-10608-0"
+    type: "article"
+    location: "Semigroup Forum (2025/2026); arXiv:2411.00466"
+    relationship: "background"
+    note: "Modern analysis of 3-nilpotent finite semigroups discussing the open status of isomorphism-class and equivalence-class asymptotics and the gap in the 1976 Kleitman-Rothschild-Spencer high-independent-set argument."
+    license: "unknown"
+    author_endorsement: "not-contacted"
+  - title: "Homotopy types of small semigroups"
+    authors:
+      - "Dennis Sweeney"
+    id: "https://arxiv.org/abs/2502.05276"
+    type: "preprint"
+    location: "arXiv:2502.05276 (2025)"
+    relationship: "background"
+    note: "Topological motivation showing that every semigroup with a left or right zero has contractible classifying space BS."
+    license: "unknown"
+    author_endorsement: "not-contacted"
+
+status:
+  scope: >-
+    Complete, self-contained, unconditional formalization across two Lean 4
+    modules (Mathoverflow476254/LabelledUpper.lean and Mathoverflow476254.lean)
+    of the affirmative resolution of Questions (1) and (2) of MathOverflow
+    question 476254, the quantitative super-exponential decay bound
+    classesNoZero(n) / classesWithZero(n) <= exp(-(1 / 2) * n * log n), the
+    equivalence-class density-1 theorem up to isomorphism and anti-isomorphism,
+    and the self-contained labelled semigroup upper bound
+    L(N) <= N^(N / 3) * F0(N).
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Classical.choice", "Quot.sound"]
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["Gemini"]
+      framework: "Google DeepMind multi-agent proving harness"
+      tool_setup: "Gemini multi-agent system constructing and formalizing the minimal-ideal Rees-quotient and Green's action compression reduction, the iterated left-multiplication digraph compression for the large-m labelled regime, and the equivalence-class frame plus 14-term maximum-independent-set swap inequality for the small-m labelled regime in Lean 4, with independent referee and comparator verification and companion AMS LaTeX paper authoring."
+      cost:
+        wall_time: "approximately 3 hours end-to-end"
+        spend_usd: "not tracked"
+        hardware: "cloud compute"
+      prompting_notes: "Problem sourced from MathOverflow question 476254; formalized over 14 selective non-deprecated Mathlib imports across two modules (each strictly under 10,000 lines) without sorry, decide, native_decide, maxHeartbeats overrides, or non-standard axioms."
+  spend_usd: "not tracked"
+  notes: "Human author directed problem selection, prior-art verification, and submission review; Gemini agents constructed the self-contained labelled semigroup upper bound and minimal-ideal Rees-quotient resolution, wrote Mathoverflow476254/LabelledUpper.lean and Mathoverflow476254.lean, and prepared paper/mathoverflow_476254.tex."
+
+fidelity:
+  divergences: "none known"
+
+review:
+  status: "self-assessed"
+  reviewers:
+    - "Shubham Milind Phal"
+  notes: "Verified via the Lean 4 kernel and comparator against a 103-line pure-Mathlib Challenge.lean across all five exported theorems (zero sorry, zero decide or native_decide, zero maxHeartbeats overrides, strictly standard axioms propext, Classical.choice, Quot.sound), verbatim statement-fidelity audit against MathOverflow question 476254, and programmatic declaration-level and line-number alignment check against paper/mathoverflow_476254.tex."
+
+alignment:
+  namespace: "Mathoverflow476254"
+  statements:
+    - source: "Theorem 1.1 (paper/mathoverflow_476254.tex); affirmative resolution of MathOverflow 476254, Question (1)"
+      lean: "Mathoverflow476254.mathoverflow_476254"
+      module: "Mathoverflow476254"
+      status: "proved"
+      note: "Proves that the proportion classesWithZero(n) / classes(n) of isomorphism classes of finite semigroups of order n containing a two-sided zero element tends to 1 as n tends to infinity."
+    - source: "Theorem 1.2 (paper/mathoverflow_476254.tex); quantitative super-exponential decay of zero-free isomorphism classes"
+      lean: "Mathoverflow476254.eventually_classesNoZero_div_le"
+      module: "Mathoverflow476254"
+      status: "proved"
+      note: "Proves that for all sufficiently large n, classesNoZero(n) / classesWithZero(n) <= exp(-(1 / 2) * n * log n)."
+    - source: "Corollary 1.3 (paper/mathoverflow_476254.tex); affirmative resolution of MathOverflow 476254, Question (2)"
+      lean: "Mathoverflow476254.classesWithLeftOrRightZero_tendsto_one"
+      module: "Mathoverflow476254"
+      status: "proved"
+      note: "Proves that the proportion classesWithLeftOrRightZero(n) / classes(n) of isomorphism classes of finite semigroups of order n containing a left zero or a right zero tends to 1 as n tends to infinity."
+    - source: "Corollary 1.4 (paper/mathoverflow_476254.tex); density 1 for equivalence classes up to isomorphism and anti-isomorphism"
+      lean: "Mathoverflow476254.equivClassesWithZero_tendsto_one"
+      module: "Mathoverflow476254"
+      status: "proved"
+      note: "Proves that the proportion equivClassesWithZero(n) / equivClasses(n) of equivalence classes (up to isomorphism and anti-isomorphism) of finite semigroups of order n containing a two-sided zero element tends to 1 as n tends to infinity."
+    - source: "Theorem 1.5 (paper/mathoverflow_476254.tex); self-contained upper bound on labelled semigroups of order N"
+      lean: "Mathoverflow476254.labelled_semigroups_upper"
+      module: "Mathoverflow476254.LabelledUpper"
+      status: "proved"
+      note: "Proves from first principles that for all sufficiently large N, the number |(allSemigroups N).card| of associative binary operations on Fin N is at most N^(N / 3) * F0(N), where F0(N) = max_{1 <= m < N} m^((N - m)^2)."
